@@ -47,9 +47,6 @@ class LinePersistor(CriteriaBuilderMixin, BasePersistor):
                     EndpointSIP._endpoint_section
                 )
             )
-            .options(
-                joinedload(Line.endpoint_sip).selectinload(EndpointSIP._all_sections)
-            )
             .options(joinedload(Line.endpoint_custom))
             .options(
                 joinedload(Line.line_extensions).joinedload(LineExtension.extension)

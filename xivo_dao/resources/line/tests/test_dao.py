@@ -567,8 +567,7 @@ class TestSearchQueries(DAOTestCase):
     def test_sip_options_are_not_multiplied_across_sections(self):
         line_dao.search()
 
-        option_count = len(self.AOR_OPTIONS + self.AUTH_OPTIONS + self.ENDPOINT_OPTIONS)
-        assert_that(max(self.row_counts), equal_to(option_count))
+        assert_that(max(self.row_counts), equal_to(len(self.ENDPOINT_OPTIONS)))
 
     def test_listed_sip_fields_are_loaded_by_the_search(self):
         line = line_dao.search().items[0]
