@@ -538,6 +538,31 @@ class TestSearch(DAOTestCase):
         assert_that(results.items, has_items(line_1, line_2))
 
 
+class TestSearchSortedByCallerID(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        sip_1 = self.add_endpoint_sip(caller_id='"Bob" <1001>')
+        sip_2 = self.add_endpoint_sip(caller_id='"Alice" <1003>')
+        sccp = self.add_sccpline(cid_name='Charlie', cid_num='1002')
+        self.bob = self.add_line(endpoint_sip_uuid=sip_1.uuid)
+        self.alice = self.add_line(endpoint_sip_uuid=sip_2.uuid)
+        self.charlie = self.add_line(endpoint_sccp_id=sccp.id)
+
+    def test_sort_by_caller_id_name(self):
+        result = line_dao.search(order='caller_id_name')
+        assert_that(result.items, contains_exactly(self.alice, self.bob, self.charlie))
+
+        result = line_dao.search(order='caller_id_name', direction='desc')
+        assert_that(result.items, contains_exactly(self.charlie, self.bob, self.alice))
+
+    def test_sort_by_caller_id_num(self):
+        result = line_dao.search(order='caller_id_num')
+        assert_that(result.items, contains_exactly(self.bob, self.charlie, self.alice))
+
+        result = line_dao.search(order='caller_id_num', direction='desc')
+        assert_that(result.items, contains_exactly(self.alice, self.charlie, self.bob))
+
+
 class TestSearchQueries(DAOTestCase):
     AOR_OPTIONS = [['max_contacts', '1'], ['remove_existing', 'true']]
     AUTH_OPTIONS = [['username', 'alice'], ['password', 'secret'], ['realm', 'wazo']]
