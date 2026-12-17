@@ -20,7 +20,7 @@ config = SearchConfig(
         'uuid': UserFeatures.uuid,
         'firstname': UserFeatures.firstname,
         'lastname': UserFeatures.lastname,
-        'fullname': (UserFeatures.firstname + " " + UserFeatures.lastname),
+        'fullname': UserFeatures.fullname,
         'caller_id': UserFeatures.callerid,
         'description': UserFeatures.description,
         'userfield': UserFeatures.userfield,

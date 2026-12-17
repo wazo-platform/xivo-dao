@@ -928,6 +928,15 @@ class TestSearchGivenMultipleUsers(TestSearch):
         self.assert_search_returns_result(expected, search='eau')
         self.assert_search_collated_returns_result(expected, search='eau')
 
+    def test_when_searching_fullname_of_user_without_lastname(self):
+        user = self.add_user(firstname='Zorro', lastname='', callerid='')
+        expected = SearchResult(1, [user])
+
+        self.assert_search_returns_result(expected, search='zorro')
+        self.assert_search_collated_returns_result(expected, search='zorro')
+        self.assert_search_returns_result(expected, fullname='Zorro')
+        self.assert_search_collated_returns_result(expected, fullname='Zorro')
+
     def test_when_searching_with_an_extra_argument(self):
         expected_resto = SearchResult(1, [self.user1])
         self.assert_search_returns_result(
