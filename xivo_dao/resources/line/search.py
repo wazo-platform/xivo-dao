@@ -63,7 +63,7 @@ class LineSearchSystem(SearchSystem):
         sort_terms = ('caller_id_name', 'caller_id_num')
 
         is_search_term = any(term in parameters for term in search_terms)
-        is_sort_term = parameters.get('sort') in sort_terms
+        is_sort_term = parameters.get('order') in sort_terms
 
         if is_search_term or is_sort_term:
             query = query.outerjoin(
