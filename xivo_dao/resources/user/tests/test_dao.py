@@ -587,6 +587,31 @@ class TestSimpleSearch(TestSearch):
 
         self.assert_search_returns_result(expected, view='directory')
 
+    def test_given_line_with_multiple_extensions_then_counts_the_user_once(self):
+        user_line = self.add_user_line_with_exten(firstname='alice')
+        other_user = self.add_user(firstname='bob')
+        second_extension = self.add_extension()
+        self.add_line_extension(
+            line_id=user_line.line_id,
+            extension_id=second_extension.id,
+            main_extension=False,
+        )
+        expected = SearchResult(2, [user_line.user, other_user])
+
+        self.assert_search_returns_result(expected, order='firstname')
+        self.assert_search_returns_result(expected, order='firstname', limit=2)
+        self.assert_search_collated_returns_result(expected, order='firstname')
+
+        for view in ('directory', 'summary'):
+            result = user_dao.search(
+                view=view, order='firstname', tenant_uuids=[self.default_tenant.uuid]
+            )
+            assert_that(result.total, equal_to(2))
+            assert_that(
+                [item.uuid for item in result.items],
+                contains_exactly(user_line.user.uuid, other_user.uuid),
+            )
+
 
 class TestLinePresenceView(TestSearch):
     def test_given_user_without_line_then_returns_empty_lines(self):

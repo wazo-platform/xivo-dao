@@ -96,8 +96,6 @@ class UserSearchSystem(SearchSystem):
 
         if not line_presence_view or searching:
             query = self._search_on_extension(query)
-            if line_presence_view:
-                query = query.distinct()
         return super().search_from_query(query, parameters)
 
     def _reject_unsupported_line_presence_params(self, parameters):
@@ -153,12 +151,17 @@ class UserSearchSystem(SearchSystem):
                 LineFeatures,
                 and_(LineFeatures.id == UserLine.line_id, LineFeatures.commented == 0),
             )
-            .outerjoin(LineExtension, UserLine.line_id == LineExtension.line_id)
+            .outerjoin(
+                LineExtension,
+                and_(
+                    UserLine.line_id == LineExtension.line_id,
+                    LineExtension.main_extension == True,  # noqa
+                ),
+            )
             .outerjoin(
                 Extension,
                 and_(
                     LineExtension.extension_id == Extension.id,
-                    LineExtension.main_extension == True,  # noqa
                     Extension.commented == 0,
                 ),
             )
