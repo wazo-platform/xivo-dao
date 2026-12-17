@@ -23,6 +23,8 @@ from sqlalchemy.sql import cast, func, not_
 from sqlalchemy.types import Boolean, DateTime, Integer, String, Text
 
 from xivo_dao.helpers.db_manager import Base
+from xivo_dao.helpers.indexes import trigram_index
+from xivo_dao.helpers.romanize import romanize
 from xivo_dao.helpers.uuid import new_uuid
 
 from . import enum
@@ -85,6 +87,27 @@ class UserFeatures(Base):
         Index(
             'userfeatures__idx__func_key_private_template_id',
             'func_key_private_template_id',
+        ),
+        trigram_index(
+            'userfeatures__idx__fullname_normalized_trgm',
+            "(firstname_normalized || ' ' || lastname_normalized)",
+        ),
+        trigram_index(
+            'userfeatures__idx__callerid_normalized_trgm', 'callerid_normalized'
+        ),
+        trigram_index(
+            'userfeatures__idx__description_normalized_trgm', 'description_normalized'
+        ),
+        trigram_index('userfeatures__idx__userfield_trgm', 'userfield'),
+        trigram_index('userfeatures__idx__email_trgm', 'email'),
+        trigram_index('userfeatures__idx__mobilephonenumber_trgm', 'mobilephonenumber'),
+        trigram_index('userfeatures__idx__outcallerid_trgm', 'outcallerid'),
+        trigram_index('userfeatures__idx__loginclient_trgm', 'loginclient'),
+        trigram_index(
+            'userfeatures__idx__preprocess_subroutine_trgm', 'preprocess_subroutine'
+        ),
+        trigram_index(
+            'userfeatures__idx__subscription_type_trgm', '(subscription_type::text)'
         ),
     )
 
@@ -157,6 +180,11 @@ class UserFeatures(Base):
     webi_lastname = Column('lastname', String(128), nullable=False, server_default='')
     webi_userfield = Column('userfield', String(128), nullable=False, server_default='')
     webi_description = Column('description', Text, nullable=False, default='')
+
+    firstname_normalized = Column(Text, nullable=False, server_default='')
+    lastname_normalized = Column(Text, nullable=False, server_default='')
+    callerid_normalized = Column(Text, nullable=False, server_default='')
+    description_normalized = Column(Text, nullable=False, server_default='')
 
     func_key_template = relationship(FuncKeyTemplate, foreign_keys=func_key_template_id)
     func_key_template_private = relationship(
@@ -397,6 +425,12 @@ class UserFeatures(Base):
     def fill_caller_id(self):
         if self.caller_id is None:
             self.caller_id = f'"{self.fullname}"'
+
+    def fill_normalized_columns(self):
+        self.firstname_normalized = romanize(self.firstname)
+        self.lastname_normalized = romanize(self.lastname)
+        self.callerid_normalized = romanize(self.callerid)
+        self.description_normalized = romanize(self.description)
 
     @property
     def fallbacks(self):

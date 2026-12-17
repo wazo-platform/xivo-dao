@@ -1,4 +1,4 @@
-# Copyright 2015-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2015-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy.sql import cast, func
@@ -86,11 +86,16 @@ class UserPersistor(QueryOptionsMixin, CriteriaBuilderMixin, BasePersistor):
     def create(self, user):
         self.prepare_template(user)
         user.fill_caller_id()
+        user.fill_normalized_columns()
 
         self.session.add(user)
         self.session.flush()
 
         return user
+
+    def edit(self, user):
+        user.fill_normalized_columns()
+        super().edit(user)
 
     def prepare_template(self, user):
         if not user.func_key_private_template_id:

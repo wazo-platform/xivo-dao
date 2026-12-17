@@ -1512,6 +1512,39 @@ class TestCreate(TestUser):
             Exception, user_dao.create, User(firstname='Jôhn', uuid=shared_uuid)
         )
 
+    def test_create_fills_normalized_columns(self):
+        user = User(
+            firstname='Émile',
+            lastname='Иванов',
+            description='Straße',
+            tenant_uuid=self.default_tenant.uuid,
+        )
+
+        user_dao.create(user)
+
+        self.session.expire_all()
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Emile',
+                lastname_normalized='Ivanov',
+                callerid_normalized='"Emile Ivanov"',
+                description_normalized='Strasse',
+            ),
+        )
+
+    def test_create_collapses_the_spaces_added_by_romanization(self):
+        user = User(firstname='王', lastname='小明', tenant_uuid=self.default_tenant.uuid)
+
+        user_dao.create(user)
+
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Wang', lastname_normalized='Xiao Ming'
+            ),
+        )
+
 
 class TestEdit(TestUser):
     def test_edit_all_fields(self):
@@ -1691,6 +1724,43 @@ class TestEdit(TestUser):
 
         assert_that(row.id, equal_to(user.id))
         assert_that(row.callerid, equal_to(caller_id))
+
+    def test_edit_fills_normalized_columns(self):
+        user = self.add_user(firstname='Alice')
+
+        user.firstname = 'Émile'
+        user.lastname = 'Иванов'
+        user.caller_id = '"Zoé"'
+        user.description = 'Straße'
+        user_dao.edit(user)
+
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Emile',
+                lastname_normalized='Ivanov',
+                callerid_normalized='"Zoe"',
+                description_normalized='Strasse',
+            ),
+        )
+
+    def test_edit_empties_normalized_columns_of_fields_set_to_null(self):
+        user = self.add_user(lastname='Иванов', description='Straße')
+        user_dao.edit(user)
+
+        user.lastname = None
+        user.caller_id = None
+        user.description = None
+        user_dao.edit(user)
+
+        assert_that(
+            user,
+            has_properties(
+                lastname_normalized='',
+                callerid_normalized='',
+                description_normalized='',
+            ),
+        )
 
 
 class TestDelete(TestUser):

@@ -21,6 +21,7 @@ from sqlalchemy.types import Integer, String, Text
 
 from xivo_dao.helpers.db_manager import Base
 from xivo_dao.helpers.exception import InputError
+from xivo_dao.helpers.indexes import trigram_index
 
 from .context import Context
 from .endpoint_sip import EndpointSIP
@@ -70,6 +71,9 @@ class LineFeatures(Base):
         Index('linefeatures__idx__endpoint_custom_id', 'endpoint_custom_id'),
         Index('linefeatures__idx__application_uuid', 'application_uuid'),
         Index('linefeatures__idx__endpoint_sip_uuid', 'endpoint_sip_uuid'),
+        trigram_index(
+            'linefeatures__idx__provisioningid_trgm', '(provisioningid::text)'
+        ),
         ForeignKeyConstraint(
             ('context',),
             ('context.name',),
