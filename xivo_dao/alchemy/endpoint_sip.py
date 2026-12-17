@@ -80,10 +80,6 @@ class EndpointSIP(Base):
         'parent',
         creator=lambda _sip: EndpointSIPTemplate(parent=_sip),
     )
-    _all_sections = relationship(
-        'EndpointSIPSection',
-        viewonly=True,
-    )
     _aor_section = relationship(
         'AORSection',
         uselist=False,
@@ -409,13 +405,10 @@ class EndpointSIP(Base):
         while stack:
             endpoint = stack.popleft()
 
-            for endpoint_section in endpoint._all_sections:
-                if section != endpoint_section.type:
-                    continue
-
-                for endpoint_option in endpoint_section._options:
-                    if endpoint_option.key == option:
-                        return endpoint_option.value
+            endpoint_section = getattr(endpoint, f'_{section}_section')
+            value = self._find_first_value(endpoint_section, option)
+            if value is not None:
+                return value
 
             templates = sorted(endpoint.template_relations, key=attrgetter('priority'))
             ancestors = [template.parent for template in templates]

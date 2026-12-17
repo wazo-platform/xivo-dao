@@ -16,6 +16,7 @@ from hamcrest import (
     none,
     not_,
 )
+from sqlalchemy import event
 
 from xivo_dao.alchemy.endpoint_sip import EndpointSIP
 from xivo_dao.alchemy.linefeatures import LineFeatures as Line
@@ -535,6 +536,54 @@ class TestSearch(DAOTestCase):
         results = line_dao.search(search='100')
         assert results.total == 2
         assert_that(results.items, has_items(line_1, line_2))
+
+
+class TestSearchQueries(DAOTestCase):
+    AOR_OPTIONS = [['max_contacts', '1'], ['remove_existing', 'true']]
+    AUTH_OPTIONS = [['username', 'alice'], ['password', 'secret'], ['realm', 'wazo']]
+    ENDPOINT_OPTIONS = [
+        ['callerid', '"Alice" <1001>'],
+        ['context', 'internal'],
+        ['allow', 'opus'],
+        ['language', 'fr_CA'],
+    ]
+
+    def setUp(self):
+        super().setUp()
+        endpoint_sip = self.add_endpoint_sip(
+            aor_section_options=self.AOR_OPTIONS,
+            auth_section_options=self.AUTH_OPTIONS,
+            endpoint_section_options=self.ENDPOINT_OPTIONS,
+        )
+        self.add_line(endpoint_sip_uuid=endpoint_sip.uuid)
+        self.session.expunge_all()
+
+        self.row_counts = []
+        event.listen(self.connection, 'after_cursor_execute', self._count_rows)
+
+    def _count_rows(self, conn, cursor, *args):
+        self.row_counts.append(cursor.rowcount)
+
+    def test_sip_options_are_not_multiplied_across_sections(self):
+        line_dao.search()
+
+        assert_that(max(self.row_counts), equal_to(len(self.ENDPOINT_OPTIONS)))
+
+    def test_listed_sip_fields_are_loaded_by_the_search(self):
+        line = line_dao.search().items[0]
+        self.row_counts.clear()
+
+        assert_that(
+            line,
+            has_properties(
+                caller_id_name='Alice',
+                caller_id_num='1001',
+                endpoint_sip=has_properties(
+                    auth_section_options=contains_inanyorder(*self.AUTH_OPTIONS)
+                ),
+            ),
+        )
+        assert_that(self.row_counts, has_length(0))
 
 
 class TestRelationship(DAOTestCase):
