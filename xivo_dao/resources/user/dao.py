@@ -22,10 +22,6 @@ def search(**parameters):
     return persistor(tenant_uuids).search(parameters)
 
 
-def search_collated(**parameters):
-    return search(**parameters)
-
-
 def get(user_id, tenant_uuids=None):
     return persistor(tenant_uuids).get_by({'id': user_id})
 
