@@ -1,4 +1,4 @@
-# Copyright 2023-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2023-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy.orm import joinedload, lazyload, selectinload
@@ -21,8 +21,10 @@ from xivo_dao.alchemy.userfeatures import UserFeatures
 
 user_unpaginated_strategy = (
     joinedload(UserFeatures.agent),
-    joinedload(UserFeatures.rightcall_members).selectinload(RightCallMember.rightcall),
-    joinedload(UserFeatures.group_members)
+    selectinload(UserFeatures.rightcall_members).selectinload(
+        RightCallMember.rightcall
+    ),
+    selectinload(UserFeatures.group_members)
     .selectinload(QueueMember.group)
     .selectinload(GroupFeatures.call_pickup_interceptor_pickups)
     .options(
@@ -32,18 +34,18 @@ user_unpaginated_strategy = (
         .selectinload(GroupFeatures.user_queue_members)
         .selectinload(QueueMember.user),
     ),
-    joinedload(UserFeatures.call_pickup_interceptor_pickups).options(
+    selectinload(UserFeatures.call_pickup_interceptor_pickups).options(
         selectinload(Pickup.pickupmember_user_targets).selectinload(PickupMember.user),
         selectinload(Pickup.pickupmember_group_targets)
         .selectinload(PickupMember.group)
         .selectinload(GroupFeatures.user_queue_members)
         .selectinload(QueueMember.user),
     ),
-    joinedload(UserFeatures.user_dialactions).selectinload(Dialaction.user),
-    joinedload(UserFeatures.incall_dialactions)
+    selectinload(UserFeatures.user_dialactions).selectinload(Dialaction.user),
+    selectinload(UserFeatures.incall_dialactions)
     .selectinload(Dialaction.incall)
     .selectinload(Incall.extensions),
-    joinedload(UserFeatures.user_lines).options(
+    selectinload(UserFeatures.user_lines).options(
         selectinload(UserLine.line).options(
             selectinload(LineFeatures.application),
             selectinload(LineFeatures.context_rel),
@@ -63,9 +65,9 @@ user_unpaginated_strategy = (
             selectinload(LineFeatures.user_lines).selectinload(UserLine.user),
         ),
     ),
-    joinedload(UserFeatures.queue_members),
-    joinedload(UserFeatures.schedule_paths).selectinload(SchedulePath.schedule),
-    joinedload(UserFeatures.switchboard_member_users).selectinload(
+    selectinload(UserFeatures.queue_members),
+    selectinload(UserFeatures.schedule_paths).selectinload(SchedulePath.schedule),
+    selectinload(UserFeatures.switchboard_member_users).selectinload(
         SwitchboardMemberUser.switchboard
     ),
     joinedload(UserFeatures.tenant),

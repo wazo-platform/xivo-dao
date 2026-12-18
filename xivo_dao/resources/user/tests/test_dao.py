@@ -11,12 +11,14 @@ from hamcrest import (
     empty,
     equal_to,
     has_items,
+    has_length,
     has_properties,
     has_property,
     is_not,
     none,
     not_,
 )
+from sqlalchemy import event
 
 from xivo_dao.alchemy.callfiltermember import Callfiltermember
 from xivo_dao.alchemy.dialaction import Dialaction
@@ -33,6 +35,7 @@ from xivo_dao.helpers.exception import InputError, NotFoundError
 from xivo_dao.resources.func_key.tests.test_helpers import FuncKeyHelper
 from xivo_dao.resources.user import dao as user_dao
 from xivo_dao.resources.user.model import UserDirectory, UserLinePresence, UserSummary
+from xivo_dao.resources.user.strategy import user_unpaginated_strategy
 from xivo_dao.resources.utils.search import SearchResult
 from xivo_dao.tests.test_dao import DAOTestCase
 
@@ -1210,6 +1213,86 @@ class TestSearchMutipleSameCriteria(TestSearch):
         self.add_user_line_with_exten()
         expected = SearchResult(0, [])
         self.assert_search_returns_result(expected, exten=None)
+
+
+class TestUnpaginatedSearchQueries(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        user = self.add_user()
+        self.group_names = []
+        self.incall_ids = []
+        self.call_permission_names = []
+        for event_name in ('noanswer', 'busy', 'congestion', 'chanunavail'):
+            self.add_dialaction(
+                event=event_name,
+                category='user',
+                categoryval=str(user.id),
+                action='none',
+            )
+        for _ in range(3):
+            group = self.add_group()
+            self.group_names.append(group.name)
+            self.add_queue_member(
+                queue_name=group.name,
+                category='group',
+                usertype='user',
+                userid=user.id,
+            )
+        for _ in range(2):
+            self.add_queue_member(
+                queue_name=self.add_queuefeatures().name,
+                category='queue',
+                usertype='user',
+                userid=user.id,
+            )
+            incall = self.add_incall()
+            self.incall_ids.append(incall.id)
+            self.add_dialaction(
+                category='incall',
+                categoryval=str(incall.id),
+                action='user',
+                actionarg1=str(user.id),
+            )
+            call_permission = self.add_call_permission()
+            self.call_permission_names.append(call_permission.name)
+            self.add_user_call_permission(
+                rightcallid=call_permission.id, typeval=str(user.id)
+            )
+        self.session.expunge_all()
+
+        self.row_counts = []
+        event.listen(self.connection, 'after_cursor_execute', self._count_rows)
+
+    def _count_rows(self, conn, cursor, *args):
+        self.row_counts.append(cursor.rowcount)
+
+    def _search(self):
+        with user_dao.query_options(*user_unpaginated_strategy):
+            return user_dao.search()
+
+    def test_relations_are_not_multiplied_together(self):
+        self._search()
+
+        assert_that(max(self.row_counts), equal_to(4))
+
+    def test_listed_relations_are_loaded_by_the_search(self):
+        user = self._search().items[0]
+        self.row_counts.clear()
+
+        assert_that(user.fallbacks, has_length(4))
+        assert_that(
+            [group.name for group in user.groups],
+            contains_inanyorder(*self.group_names),
+        )
+        assert_that(
+            [incall.id for incall in user.incalls],
+            contains_inanyorder(*self.incall_ids),
+        )
+        assert_that(
+            [call_permission.name for call_permission in user.call_permissions],
+            contains_inanyorder(*self.call_permission_names),
+        )
+        assert_that(self.row_counts, empty())
 
 
 class TestCreate(TestUser):
