@@ -893,18 +893,6 @@ class TestLinePresenceView(TestSearch):
             order='exten',
         )
 
-    def test_given_order_by_context_with_line_presence_collated_view_then_raises_error(
-        self,
-    ):
-        # search_collated() pops `order` before calling search_from_query,
-        # so this must be checked independently of the plain search() path
-        self.assert_search_collated_raises_exception(
-            InputError,
-            "Input Error - parameter 'order': 'context' is not valid",
-            view='line_presence',
-            order='context',
-        )
-
     def test_given_fullname_filter_with_line_presence_view_then_still_works(self):
         user = self.add_user(firstname='alice', lastname='wonderland')
 
@@ -1013,16 +1001,13 @@ class TestSearchGivenMultipleUsers(TestSearch):
         )
 
         expected_all_resto = SearchResult(
-            6, [self.user1, self.user4, self.user5, self.user2, self.user6, self.user7]
-        )
-        expected_collated_all_resto = SearchResult(
             6, [self.user1, self.user2, self.user4, self.user5, self.user6, self.user7]
         )
         self.assert_search_returns_result(
             expected_all_resto, description='resto', order='firstname'
         )
         self.assert_search_collated_returns_result(
-            expected_collated_all_resto, description='resto', order='firstname'
+            expected_all_resto, description='resto', order='firstname'
         )
 
     def test_when_limiting_and_ordering(self):
@@ -1036,18 +1021,6 @@ class TestSearchGivenMultipleUsers(TestSearch):
             7,
             [
                 self.user1,
-                self.user3,
-                self.user4,
-                self.user5,
-                self.user2,
-                self.user6,
-                self.user7,
-            ],
-        )
-        expected_collated = SearchResult(
-            7,
-            [
-                self.user1,
                 self.user2,
                 self.user3,
                 self.user4,
@@ -1058,24 +1031,12 @@ class TestSearchGivenMultipleUsers(TestSearch):
         )
 
         self.assert_search_returns_result(expected, order='firstname')
-        self.assert_search_collated_returns_result(expected_collated, order='firstname')
+        self.assert_search_collated_returns_result(expected, order='firstname')
 
     def test_when_sorting_in_descending_order_then_returns_results_in_descending_order(
         self,
     ):
         expected = SearchResult(
-            7,
-            [
-                self.user7,
-                self.user6,
-                self.user2,
-                self.user5,
-                self.user4,
-                self.user3,
-                self.user1,
-            ],
-        )
-        expected_collated = SearchResult(
             7,
             [
                 self.user7,
@@ -1090,7 +1051,7 @@ class TestSearchGivenMultipleUsers(TestSearch):
 
         self.assert_search_returns_result(expected, order='firstname', direction='desc')
         self.assert_search_collated_returns_result(
-            expected_collated, order='firstname', direction='desc'
+            expected, order='firstname', direction='desc'
         )
 
     def test_when_limiting_then_returns_right_number_of_items(self):

@@ -62,7 +62,7 @@ class UserPersistor(QueryOptionsMixin, CriteriaBuilderMixin, BasePersistor):
         query = query.group_by(column)
         return query.all()
 
-    def _search(self, parameters, is_collated=False):
+    def search(self, parameters):
         view = self.user_view.select(
             parameters.get('view'),
             default_query=self._generate_query(),
@@ -70,18 +70,9 @@ class UserPersistor(QueryOptionsMixin, CriteriaBuilderMixin, BasePersistor):
         query = view.query(self.session)
         if self.tenant_uuids is not None:
             query = query.filter(User.tenant_uuid.in_(self.tenant_uuids))
-        if not is_collated:
-            rows, total = self.user_search.search_from_query(query, parameters)
-        else:
-            rows, total = self.user_search.search_from_query_collated(query, parameters)
+        rows, total = self.user_search.search_from_query(query, parameters)
         users = view.convert_list(rows)
         return SearchResult(total, users)
-
-    def search(self, parameters):
-        return self._search(parameters)
-
-    def search_collated(self, parameters):
-        return self._search(parameters, is_collated=True)
 
     def create(self, user):
         self.prepare_template(user)

@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy import Column
-from sqlalchemy.sql import and_, or_, visitors
+from sqlalchemy.sql import and_, func, or_, visitors
 
 from xivo_dao.alchemy.extension import Extension
 from xivo_dao.alchemy.line_extension import LineExtension
@@ -53,24 +53,24 @@ config = SearchConfig(
         'subscription_type',
     ],
     default_sort='lastname',
-    sort_insensitive=[
-        'firstname',
-        'lastname',
-        'fullname',
-        'description',
-    ],
 )
+
+SORT_COLUMNS = {
+    'firstname': func.lower(func.nullif(UserFeatures.firstname_normalized, '')),
+    'lastname': func.lower(func.nullif(UserFeatures.lastname_normalized, '')),
+    'fullname': func.lower(
+        UserFeatures.firstname_normalized + ' ' + UserFeatures.lastname_normalized
+    ),
+    'description': func.lower(func.nullif(UserFeatures.description_normalized, '')),
+    'caller_id': func.nullif(UserFeatures.callerid_normalized, ''),
+    'mobile_phone_number': UserFeatures.mobile_phone_number,
+    'music_on_hold': func.nullif(UserFeatures.musiconhold, ''),
+    'outgoing_caller_id': UserFeatures.outgoing_caller_id,
+    'username': UserFeatures.username,
+}
 
 
 class UserSearchSystem(SearchSystem):
-    def search_from_query_collated(self, query, parameters):
-        # `search_from_query_collated` pops `order` off `parameters` before
-        # calling `search_from_query`, so the line_presence check there never
-        # sees it for this path. Run it here first, on the untouched params.
-        if parameters.get('view') == 'line_presence':
-            self._reject_unsupported_line_presence_params(parameters)
-        return super().search_from_query_collated(query, parameters)
-
     def search_from_query(self, query, parameters):
         line_presence_view = parameters.get('view') == 'line_presence'
         searching = bool(parameters.get('search') or parameters.get('exten'))
@@ -97,6 +97,15 @@ class UserSearchSystem(SearchSystem):
         if not line_presence_view or searching:
             query = self._search_on_extension(query)
         return super().search_from_query(query, parameters)
+
+    def _sort(self, query, order=None, direction='asc'):
+        column = self.config.column_for_sorting(order)
+        column = SORT_COLUMNS.get(order or self.config.default_sort, column)
+        direction = self.SORT_DIRECTIONS[direction]
+
+        return query.order_by(
+            direction(column), SORT_COLUMNS['lastname'], UserFeatures.id
+        )
 
     def _reject_unsupported_line_presence_params(self, parameters):
         # `exten` as a filter already forces `_search_on_extension()` via

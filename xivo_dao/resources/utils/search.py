@@ -75,7 +75,7 @@ class SearchConfig:
     ):
         self.table = table
         self._columns = columns
-        self._default_sort = default_sort
+        self.default_sort = default_sort
         self._search = search
         self._sort = sort
         self.sort_insensitive = sort_insensitive or []
@@ -93,7 +93,7 @@ class SearchConfig:
         return self._columns[column_name]
 
     def _get_sort_column_name(self, name=None):
-        name = name or self._default_sort
+        name = name or self.default_sort
         sort_columns = self._sort or self._columns.keys()
 
         if name not in sort_columns:
