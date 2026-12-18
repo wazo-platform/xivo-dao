@@ -1,4 +1,4 @@
-# Copyright 2016-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2016-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from unittest.mock import Mock
@@ -7,9 +7,11 @@ from hamcrest import (
     all_of,
     assert_that,
     contains_exactly,
+    contains_inanyorder,
     empty,
     equal_to,
     has_items,
+    has_length,
     has_properties,
     has_property,
     is_not,
@@ -17,6 +19,7 @@ from hamcrest import (
     not_,
     not_none,
 )
+from sqlalchemy import event
 
 from xivo_dao.alchemy.extension import Extension
 from xivo_dao.alchemy.groupfeatures import GroupFeatures as Group
@@ -351,6 +354,78 @@ class TestSearchGivenMultipleGroup(TestSearch):
             offset=1,
             limit=1,
         )
+
+
+class TestSearchQueries(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        group = self.add_group()
+        self.user_uuids = []
+        self.incall_ids = []
+        self.call_permission_names = []
+        self.schedule_ids = []
+        for _ in range(3):
+            user = self.add_user()
+            self.user_uuids.append(user.uuid)
+            self.add_queue_member(
+                queue_name=group.name,
+                category='group',
+                usertype='user',
+                userid=user.id,
+            )
+        for _ in range(2):
+            self.add_extension(type='group', typeval=str(group.id))
+            incall = self.add_incall()
+            self.incall_ids.append(incall.id)
+            self.add_dialaction(
+                category='incall',
+                categoryval=str(incall.id),
+                action='group',
+                actionarg1=str(group.id),
+            )
+            call_permission = self.add_call_permission()
+            self.call_permission_names.append(call_permission.name)
+            self.add_group_call_permission(
+                rightcallid=call_permission.id, typeval=str(group.id)
+            )
+            schedule = self.add_schedule()
+            self.schedule_ids.append(schedule.id)
+            self.add_group_schedule(schedule_id=schedule.id, pathid=group.id)
+        self.session.expunge_all()
+
+        self.row_counts = []
+        event.listen(self.connection, 'after_cursor_execute', self._count_rows)
+
+    def _count_rows(self, conn, cursor, *args):
+        self.row_counts.append(cursor.rowcount)
+
+    def test_relations_are_not_multiplied_together(self):
+        group_dao.search()
+
+        assert_that(max(self.row_counts), equal_to(3))
+
+    def test_listed_relations_are_loaded_by_the_search(self):
+        group = group_dao.search().items[0]
+        self.row_counts.clear()
+
+        assert_that(
+            [user.uuid for user in group.users],
+            contains_inanyorder(*self.user_uuids),
+        )
+        assert_that(group.extensions, has_length(2))
+        assert_that(
+            [incall.id for incall in group.incalls],
+            contains_inanyorder(*self.incall_ids),
+        )
+        assert_that(
+            [call_permission.name for call_permission in group.call_permissions],
+            contains_inanyorder(*self.call_permission_names),
+        )
+        assert_that(
+            [schedule.id for schedule in group.schedules],
+            contains_inanyorder(*self.schedule_ids),
+        )
+        assert_that(self.row_counts, empty())
 
 
 class TestCreate(DAOTestCase):

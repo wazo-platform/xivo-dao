@@ -1,7 +1,7 @@
-# Copyright 2016-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2016-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from xivo_dao.alchemy.dialaction import Dialaction
 from xivo_dao.alchemy.groupfeatures import GroupFeatures as Group
@@ -39,14 +39,20 @@ class GroupPersistor(CriteriaBuilderMixin, BasePersistor):
         return (
             self.session.query(Group)
             .options(joinedload(Group.caller_id))
-            .options(joinedload(Group.extensions))
-            .options(joinedload(Group.incall_dialactions).joinedload(Dialaction.incall))
-            .options(joinedload(Group.group_dialactions))
-            .options(joinedload(Group.user_queue_members).joinedload(QueueMember.user))
-            .options(joinedload(Group._queue))
-            .options(joinedload(Group.schedule_paths).joinedload(SchedulePath.schedule))
+            .options(selectinload(Group.extensions))
             .options(
-                joinedload(Group.rightcall_members).joinedload(
+                selectinload(Group.incall_dialactions).joinedload(Dialaction.incall)
+            )
+            .options(selectinload(Group.group_dialactions))
+            .options(
+                selectinload(Group.user_queue_members).joinedload(QueueMember.user)
+            )
+            .options(joinedload(Group._queue))
+            .options(
+                selectinload(Group.schedule_paths).joinedload(SchedulePath.schedule)
+            )
+            .options(
+                selectinload(Group.rightcall_members).joinedload(
                     RightCallMember.rightcall
                 )
             )

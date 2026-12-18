@@ -1,4 +1,4 @@
-# Copyright 2016-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2016-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 
@@ -16,6 +16,7 @@ from hamcrest import (
     not_,
     not_none,
 )
+from sqlalchemy import event
 
 from xivo_dao.alchemy.endpoint_sip import EndpointSIP
 from xivo_dao.alchemy.outcall import Outcall
@@ -279,6 +280,55 @@ class TestSearchGivenMultipleTrunks(TestSearch):
             offset=1,
             limit=1,
         )
+
+
+class TestSearchQueries(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        sip = self.add_endpoint_sip(
+            auth_section_options=[['username', 'trunk']],
+            registration_section_options=[['client_uri', 'sip:trunk@example.com']],
+        )
+        sip_trunk = self.add_trunk(endpoint_sip_uuid=sip.uuid)
+        outcalls = [self.add_outcall(), self.add_outcall()]
+        self.outcall_names = [outcall.name for outcall in outcalls]
+        sip_trunk.outcalls = outcalls
+        self.add_trunk(
+            endpoint_iax_id=self.add_useriax().id,
+            register_iax_id=self.add_register_iax().id,
+        )
+        self.add_trunk(endpoint_custom_id=self.add_usercustom().id)
+        self.session.flush()
+        self.session.expunge_all()
+
+        self.row_counts = []
+        event.listen(self.connection, 'after_cursor_execute', self._count_rows)
+
+    def _count_rows(self, conn, cursor, *args):
+        self.row_counts.append(cursor.rowcount)
+
+    def test_listed_relations_are_loaded_by_the_search(self):
+        trunks = trunk_dao.search().items
+        self.row_counts.clear()
+
+        custom_trunk, iax_trunk, sip_trunk = sorted(
+            trunks, key=lambda trunk: trunk.protocol
+        )
+        assert_that(
+            sip_trunk.endpoint_sip,
+            has_properties(
+                auth_section_options=[['username', 'trunk']],
+                registration_section_options=[['client_uri', 'sip:trunk@example.com']],
+            ),
+        )
+        assert_that(
+            [outcall.name for outcall in sip_trunk.outcalls],
+            contains_inanyorder(*self.outcall_names),
+        )
+        assert_that(iax_trunk, has_properties(endpoint_iax=not_none()))
+        assert_that(iax_trunk, has_properties(register_iax=not_none()))
+        assert_that(custom_trunk, has_properties(endpoint_custom=not_none()))
+        assert_that(self.row_counts, empty())
 
 
 class TestCreate(DAOTestCase):

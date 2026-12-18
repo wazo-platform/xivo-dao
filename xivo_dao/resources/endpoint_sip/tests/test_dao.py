@@ -18,6 +18,7 @@ from hamcrest import (
     not_,
     not_none,
 )
+from sqlalchemy import event
 from sqlalchemy.inspection import inspect
 
 from xivo_dao.alchemy.endpoint_sip import EndpointSIP
@@ -339,6 +340,47 @@ class TestSearchMultiple(TestSearch):
             offset=1,
             limit=1,
         )
+
+
+class TestSearchQueries(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        self.add_endpoint_sip(
+            templates=[
+                self.add_endpoint_sip(template=True),
+                self.add_endpoint_sip(template=True),
+            ],
+            **{
+                f'{section}_section_options': options
+                for section, options in OPTION_SAMPLE.items()
+            },
+        )
+        self.session.expunge_all()
+
+        self.row_counts = []
+        event.listen(self.connection, 'after_cursor_execute', self._count_rows)
+
+    def _count_rows(self, conn, cursor, *args):
+        self.row_counts.append(cursor.rowcount)
+
+    def test_options_are_not_multiplied_across_sections(self):
+        sip_dao.search(template=False)
+
+        largest_section = max(len(options) for options in OPTION_SAMPLE.values())
+        assert_that(max(self.row_counts), equal_to(largest_section))
+
+    def test_listed_fields_are_loaded_by_the_search(self):
+        sip = sip_dao.search(template=False).items[0]
+        self.row_counts.clear()
+
+        for section, options in OPTION_SAMPLE.items():
+            assert_that(
+                getattr(sip, f'{section}_section_options'),
+                contains_inanyorder(*options),
+            )
+        assert_that(sip.templates, has_length(2))
+        assert_that(sip, has_properties(transport=none(), line=none(), trunk=none()))
+        assert_that(self.row_counts, empty())
 
 
 class TestCreate(DAOTestCase):

@@ -1,4 +1,4 @@
-# Copyright 2015-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2015-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy.orm import joinedload, selectinload
@@ -69,17 +69,17 @@ class SipPersistor(CriteriaBuilderMixin, BasePersistor):
             self.session.query(self.search_system.config.table)
             .options(joinedload(EndpointSIP.transport))
             .options(
-                joinedload(EndpointSIP.template_relations).joinedload(
+                selectinload(EndpointSIP.template_relations).joinedload(
                     EndpointSIPTemplate.parent
                 )
             )
-            .options(joinedload(EndpointSIP._aor_section))
-            .options(joinedload(EndpointSIP._auth_section))
-            .options(joinedload(EndpointSIP._endpoint_section))
-            .options(joinedload(EndpointSIP._registration_section))
-            .options(joinedload(EndpointSIP._registration_outbound_auth_section))
-            .options(joinedload(EndpointSIP._identify_section))
-            .options(joinedload(EndpointSIP._outbound_auth_section))
+            .options(selectinload(EndpointSIP._aor_section))
+            .options(selectinload(EndpointSIP._auth_section))
+            .options(selectinload(EndpointSIP._endpoint_section))
+            .options(selectinload(EndpointSIP._registration_section))
+            .options(selectinload(EndpointSIP._registration_outbound_auth_section))
+            .options(selectinload(EndpointSIP._identify_section))
+            .options(selectinload(EndpointSIP._outbound_auth_section))
             .options(joinedload(EndpointSIP.line))
             .options(joinedload(EndpointSIP.trunk))
         )

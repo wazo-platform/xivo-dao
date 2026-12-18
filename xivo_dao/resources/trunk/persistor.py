@@ -1,7 +1,10 @@
-# Copyright 2016-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2016-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
+from sqlalchemy.orm import joinedload, selectinload
+
 from xivo_dao.alchemy.endpoint_sip import EndpointSIP
+from xivo_dao.alchemy.outcalltrunk import OutcallTrunk
 from xivo_dao.alchemy.staticiax import StaticIAX
 from xivo_dao.alchemy.trunkfeatures import TrunkFeatures as Trunk
 from xivo_dao.alchemy.usercustom import UserCustom
@@ -31,7 +34,16 @@ class TrunkPersistor(CriteriaBuilderMixin, BasePersistor):
         return model
 
     def _search_query(self):
-        return self.session.query(self.search_system.config.table)
+        return self.session.query(self.search_system.config.table).options(
+            joinedload(Trunk.endpoint_sip).options(
+                selectinload(EndpointSIP._auth_section),
+                selectinload(EndpointSIP._registration_section),
+            ),
+            joinedload(Trunk.endpoint_iax),
+            joinedload(Trunk.endpoint_custom),
+            joinedload(Trunk.register_iax),
+            selectinload(Trunk.outcall_trunks).joinedload(OutcallTrunk.outcall),
+        )
 
     def delete(self, trunk):
         if trunk.endpoint_sip_uuid:
