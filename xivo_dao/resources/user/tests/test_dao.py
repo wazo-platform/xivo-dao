@@ -1220,6 +1220,7 @@ class TestUnpaginatedSearchQueries(DAOTestCase):
         super().setUp()
         user = self.add_user()
         self.group_names = []
+        self.queue_names = []
         self.incall_ids = []
         self.call_permission_names = []
         for event_name in ('noanswer', 'busy', 'congestion', 'chanunavail'):
@@ -1239,8 +1240,10 @@ class TestUnpaginatedSearchQueries(DAOTestCase):
                 userid=user.id,
             )
         for _ in range(2):
+            queue = self.add_queuefeatures()
+            self.queue_names.append(queue.name)
             self.add_queue_member(
-                queue_name=self.add_queuefeatures().name,
+                queue_name=queue.name,
                 category='queue',
                 usertype='user',
                 userid=user.id,
@@ -1283,6 +1286,10 @@ class TestUnpaginatedSearchQueries(DAOTestCase):
         assert_that(
             [group.name for group in user.groups],
             contains_inanyorder(*self.group_names),
+        )
+        assert_that(
+            [queue.name for queue in user.queues],
+            contains_inanyorder(*self.queue_names),
         )
         assert_that(
             [incall.id for incall in user.incalls],

@@ -65,7 +65,7 @@ user_unpaginated_strategy = (
             selectinload(LineFeatures.user_lines).selectinload(UserLine.user),
         ),
     ),
-    selectinload(UserFeatures.queue_members),
+    selectinload(UserFeatures.queue_members).joinedload(QueueMember.queue),
     selectinload(UserFeatures.schedule_paths).selectinload(SchedulePath.schedule),
     selectinload(UserFeatures.switchboard_member_users).selectinload(
         SwitchboardMemberUser.switchboard
