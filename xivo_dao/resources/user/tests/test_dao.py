@@ -360,33 +360,15 @@ class TestSearch(TestUser):
         result = user_dao.search(**parameters)
         assert_that(result, equal_to(search_result))
 
-    def assert_search_collated_returns_result(self, search_result, **parameters):
-        parameters.setdefault('tenant_uuids', [self.default_tenant.uuid])
-        result = user_dao.search_collated(**parameters)
-        assert_that(result, equal_to(search_result))
-
     def assert_search_returns_result_total(self, total, **parameters):
         parameters.setdefault('tenant_uuids', [self.default_tenant.uuid])
         result = user_dao.search(**parameters)
-        assert_that(result.total, equal_to(total))
-
-    def assert_search_collated_returns_result_total(self, total, **parameters):
-        parameters.setdefault('tenant_uuids', [self.default_tenant.uuid])
-        result = user_dao.search_collated(**parameters)
         assert_that(result.total, equal_to(total))
 
     def assert_search_raises_exception(self, exception, exception_msg, **parameters):
         with self.assertRaises(exception) as exc:
             parameters.setdefault('tenant_uuids', [self.default_tenant.uuid])
             user_dao.search(**parameters)
-        assert str(exc.exception) == exception_msg
-
-    def assert_search_collated_raises_exception(
-        self, exception, exception_msg, **parameters
-    ):
-        with self.assertRaises(exception) as exc:
-            parameters.setdefault('tenant_uuids', [self.default_tenant.uuid])
-            user_dao.search_collated(**parameters)
         assert str(exc.exception) == exception_msg
 
 
@@ -603,7 +585,6 @@ class TestSimpleSearch(TestSearch):
 
         self.assert_search_returns_result(expected, order='firstname')
         self.assert_search_returns_result(expected, order='firstname', limit=2)
-        self.assert_search_collated_returns_result(expected, order='firstname')
 
         for view in ('directory', 'summary'):
             result = user_dao.search(
@@ -683,12 +664,12 @@ class TestLinePresenceView(TestSearch):
 
         self.assert_search_returns_result(expected, view='line_presence')
 
-    def test_collated_search_orders_by_requested_field(self):
+    def test_search_orders_by_requested_field(self):
         user_c = self.add_user(firstname='charlie', lastname='aaa')
         user_a = self.add_user(firstname='alice', lastname='bbb')
         user_b = self.add_user(firstname='bob', lastname='ccc')
 
-        result = user_dao.search_collated(
+        result = user_dao.search(
             view='line_presence',
             order='firstname',
             direction='asc',
@@ -893,18 +874,6 @@ class TestLinePresenceView(TestSearch):
             order='exten',
         )
 
-    def test_given_order_by_context_with_line_presence_collated_view_then_raises_error(
-        self,
-    ):
-        # search_collated() pops `order` before calling search_from_query,
-        # so this must be checked independently of the plain search() path
-        self.assert_search_collated_raises_exception(
-            InputError,
-            "Input Error - parameter 'order': 'context' is not valid",
-            view='line_presence',
-            order='context',
-        )
-
     def test_given_fullname_filter_with_line_presence_view_then_still_works(self):
         user = self.add_user(firstname='alice', lastname='wonderland')
 
@@ -986,65 +955,37 @@ class TestSearchGivenMultipleUsers(TestSearch):
         expected = SearchResult(1, [self.user3])
 
         self.assert_search_returns_result(expected, search='eau')
-        self.assert_search_collated_returns_result(expected, search='eau')
 
     def test_when_searching_fullname_of_user_without_lastname(self):
         user = self.add_user(firstname='Zorro', lastname='', callerid='')
         expected = SearchResult(1, [user])
 
         self.assert_search_returns_result(expected, search='zorro')
-        self.assert_search_collated_returns_result(expected, search='zorro')
         self.assert_search_returns_result(expected, fullname='Zorro')
-        self.assert_search_collated_returns_result(expected, fullname='Zorro')
 
     def test_when_searching_with_an_extra_argument(self):
         expected_resto = SearchResult(1, [self.user1])
         self.assert_search_returns_result(
             expected_resto, search='ou', description='resto'
         )
-        self.assert_search_collated_returns_result(
-            expected_resto, search='ou', description='resto'
-        )
 
         expected_bar = SearchResult(1, [self.user3])
         self.assert_search_returns_result(expected_bar, search='ou', description='bar')
-        self.assert_search_collated_returns_result(
-            expected_bar, search='ou', description='bar'
-        )
 
         expected_all_resto = SearchResult(
-            6, [self.user1, self.user4, self.user5, self.user2, self.user6, self.user7]
-        )
-        expected_collated_all_resto = SearchResult(
             6, [self.user1, self.user2, self.user4, self.user5, self.user6, self.user7]
         )
         self.assert_search_returns_result(
             expected_all_resto, description='resto', order='firstname'
-        )
-        self.assert_search_collated_returns_result(
-            expected_collated_all_resto, description='resto', order='firstname'
         )
 
     def test_when_limiting_and_ordering(self):
         expected = SearchResult(7, [self.user1])
 
         self.assert_search_returns_result(expected, limit=1, order='firstname')
-        self.assert_search_collated_returns_result(expected, limit=1, order='firstname')
 
     def test_when_sorting_then_returns_result_in_ascending_order(self):
         expected = SearchResult(
-            7,
-            [
-                self.user1,
-                self.user3,
-                self.user4,
-                self.user5,
-                self.user2,
-                self.user6,
-                self.user7,
-            ],
-        )
-        expected_collated = SearchResult(
             7,
             [
                 self.user1,
@@ -1058,24 +999,11 @@ class TestSearchGivenMultipleUsers(TestSearch):
         )
 
         self.assert_search_returns_result(expected, order='firstname')
-        self.assert_search_collated_returns_result(expected_collated, order='firstname')
 
     def test_when_sorting_in_descending_order_then_returns_results_in_descending_order(
         self,
     ):
         expected = SearchResult(
-            7,
-            [
-                self.user7,
-                self.user6,
-                self.user2,
-                self.user5,
-                self.user4,
-                self.user3,
-                self.user1,
-            ],
-        )
-        expected_collated = SearchResult(
             7,
             [
                 self.user7,
@@ -1089,25 +1017,17 @@ class TestSearchGivenMultipleUsers(TestSearch):
         )
 
         self.assert_search_returns_result(expected, order='firstname', direction='desc')
-        self.assert_search_collated_returns_result(
-            expected_collated, order='firstname', direction='desc'
-        )
 
     def test_when_limiting_then_returns_right_number_of_items(self):
         self.assert_search_returns_result_total(7, limit=1)
-        self.assert_search_collated_returns_result_total(7, limit=1)
 
     def test_when_offset_then_returns_right_number_of_items(self):
         self.assert_search_returns_result_total(7, offset=1)
-        self.assert_search_collated_returns_result_total(7, offset=1)
 
     def test_when_doing_a_paginated_search_then_returns_a_paginated_result(self):
         expected = SearchResult(6, [self.user6])
 
         self.assert_search_returns_result(
-            expected, search='a', order='firstname', direction='desc', offset=1, limit=1
-        )
-        self.assert_search_collated_returns_result(
             expected, search='a', order='firstname', direction='desc', offset=1, limit=1
         )
 
@@ -1117,19 +1037,9 @@ class TestSearchGivenMultipleUsers(TestSearch):
             "Input Error - order: column 'invalid' was not found",
             order='invalid',
         )
-        self.assert_search_collated_raises_exception(
-            InputError,
-            "Input Error - order: column 'invalid' was not found",
-            order='invalid',
-        )
 
     def test_when_invalid_direction(self):
         self.assert_search_raises_exception(
-            InputError,
-            "Input Error - direction: must be 'asc' or 'desc'",
-            direction='invalid',
-        )
-        self.assert_search_collated_raises_exception(
             InputError,
             "Input Error - direction: must be 'asc' or 'desc'",
             direction='invalid',
@@ -1148,37 +1058,8 @@ class TestSearchGivenMultipleUsers(TestSearch):
                 self.user7,
             ],
         )
-        expected_collated = SearchResult(
-            7,
-            [
-                self.user5,
-                self.user3,
-                self.user2,
-                self.user4,
-                self.user6,
-                self.user1,
-                self.user7,
-            ],
-        )
 
         self.assert_search_returns_result(expected, order='email')
-        self.assert_search_collated_returns_result(expected_collated, order='email')
-
-    def test_when_ordering_by_sensitive_field_then_upper_return_first(self):
-        expected_collated = SearchResult(
-            7,
-            [
-                self.user5,
-                self.user3,
-                self.user2,
-                self.user4,
-                self.user6,
-                self.user1,
-                self.user7,
-            ],
-        )
-
-        self.assert_search_collated_returns_result(expected_collated, order='email')
 
 
 class TestSearchMutipleSameCriteria(TestSearch):
@@ -1512,6 +1393,39 @@ class TestCreate(TestUser):
             Exception, user_dao.create, User(firstname='Jôhn', uuid=shared_uuid)
         )
 
+    def test_create_fills_normalized_columns(self):
+        user = User(
+            firstname='Émile',
+            lastname='Иванов',
+            description='Straße',
+            tenant_uuid=self.default_tenant.uuid,
+        )
+
+        user_dao.create(user)
+
+        self.session.expire_all()
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Emile',
+                lastname_normalized='Ivanov',
+                callerid_normalized='"Emile Ivanov"',
+                description_normalized='Strasse',
+            ),
+        )
+
+    def test_create_collapses_the_spaces_added_by_romanization(self):
+        user = User(firstname='王', lastname='小明', tenant_uuid=self.default_tenant.uuid)
+
+        user_dao.create(user)
+
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Wang', lastname_normalized='Xiao Ming'
+            ),
+        )
+
 
 class TestEdit(TestUser):
     def test_edit_all_fields(self):
@@ -1691,6 +1605,43 @@ class TestEdit(TestUser):
 
         assert_that(row.id, equal_to(user.id))
         assert_that(row.callerid, equal_to(caller_id))
+
+    def test_edit_fills_normalized_columns(self):
+        user = self.add_user(firstname='Alice')
+
+        user.firstname = 'Émile'
+        user.lastname = 'Иванов'
+        user.caller_id = '"Zoé"'
+        user.description = 'Straße'
+        user_dao.edit(user)
+
+        assert_that(
+            user,
+            has_properties(
+                firstname_normalized='Emile',
+                lastname_normalized='Ivanov',
+                callerid_normalized='"Zoe"',
+                description_normalized='Strasse',
+            ),
+        )
+
+    def test_edit_empties_normalized_columns_of_fields_set_to_null(self):
+        user = self.add_user(lastname='Иванов', description='Straße')
+        user_dao.edit(user)
+
+        user.lastname = None
+        user.caller_id = None
+        user.description = None
+        user_dao.edit(user)
+
+        assert_that(
+            user,
+            has_properties(
+                lastname_normalized='',
+                callerid_normalized='',
+                description_normalized='',
+            ),
+        )
 
 
 class TestDelete(TestUser):

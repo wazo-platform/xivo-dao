@@ -1,4 +1,4 @@
-# Copyright 2013-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2013-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from contextlib import contextmanager
@@ -20,11 +20,6 @@ def persistor(tenant_uuids=None):
 def search(**parameters):
     tenant_uuids = parameters.pop('tenant_uuids', None)
     return persistor(tenant_uuids).search(parameters)
-
-
-def search_collated(**parameters):
-    tenant_uuids = parameters.pop('tenant_uuids', None)
-    return persistor(tenant_uuids).search_collated(parameters)
 
 
 def get(user_id, tenant_uuids=None):

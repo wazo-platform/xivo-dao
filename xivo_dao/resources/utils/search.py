@@ -3,7 +3,6 @@
 
 from __future__ import annotations
 
-import unicodedata
 from typing import Any, NamedTuple
 
 import sqlalchemy as sa
@@ -71,14 +70,12 @@ class SearchConfig:
         default_sort,
         search=None,
         sort=None,
-        sort_insensitive=None,
     ):
         self.table = table
         self._columns = columns
-        self._default_sort = default_sort
+        self.default_sort = default_sort
         self._search = search
         self._sort = sort
-        self.sort_insensitive = sort_insensitive or []
 
     def all_search_columns(self):
         if self._search:
@@ -93,7 +90,7 @@ class SearchConfig:
         return self._columns[column_name]
 
     def _get_sort_column_name(self, name=None):
-        name = name or self._default_sort
+        name = name or self.default_sort
         sort_columns = self._sort or self._columns.keys()
 
         if name not in sort_columns:
@@ -123,10 +120,6 @@ class SearchSystem:
         query = session.query(self.config.table)
         return self.search_from_query(query, parameters)
 
-    def search_collated(self, session, parameters=None):
-        query = session.query(self.config.table)
-        return self.search_from_query_collated(query, parameters)
-
     def search_from_query(self, query, parameters=None):
         parameters = self._populate_parameters(parameters)
         self._validate_parameters(parameters)
@@ -138,21 +131,6 @@ class SearchSystem:
         )
 
         return paginated_query.all(), sorted_query.count()
-
-    def search_from_query_collated(self, query, parameters=None):
-        (
-            parameters,
-            order,
-            limit,
-            offset,
-            reverse,
-            insensitive,
-        ) = self._extract_pagination_params(parameters)
-        rows, total = self.search_from_query(query, parameters)
-        rows_filtered = self._apply_pagination_params(
-            rows, order, limit, offset, reverse, insensitive
-        )
-        return rows_filtered, total
 
     def _populate_parameters(self, parameters=None):
         new_params = dict(self.DEFAULTS)
@@ -216,37 +194,3 @@ class SearchSystem:
             query = query.limit(limit)
 
         return query
-
-    def _extract_pagination_params(self, parameters):
-        parameters = self._populate_parameters(parameters)
-        self._validate_parameters(parameters)
-        self.config.column_for_sorting(parameters['order'])
-
-        order = parameters.pop('order', None)
-        limit = parameters.pop('limit', None)
-        offset = parameters.pop('offset', 0)
-        reverse = False if parameters.pop('direction', 'asc') == 'asc' else True
-        insensitive = order in self.config.sort_insensitive
-        return parameters, order, limit, offset, reverse, insensitive
-
-    def _apply_pagination_params(
-        self, rows, order, limit, offset, reverse, insensitive
-    ):
-        def _get_sort_key(model):
-            value = getattr(model, order, '')
-            text = '' if value is None else str(value)
-            if insensitive:
-                text = text.casefold()
-            is_empty = text == ''
-            normalized = unicodedata.normalize('NFKD', text)
-            return (is_empty, normalized)
-
-        if order:
-            rows = sorted(rows, key=_get_sort_key, reverse=reverse)
-        elif reverse:
-            rows.reverse()
-
-        if not limit:
-            return rows[offset:]
-        else:
-            return rows[offset : offset + limit]

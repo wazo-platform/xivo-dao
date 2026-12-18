@@ -1,4 +1,4 @@
-# Copyright 2013-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2013-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy.ext.associationproxy import association_proxy
@@ -18,6 +18,7 @@ from sqlalchemy.types import Boolean, Integer, String
 from xivo_dao.alchemy import enum
 from xivo_dao.alchemy.context import Context
 from xivo_dao.helpers.db_manager import Base, IntAsString
+from xivo_dao.helpers.indexes import trigram_index
 
 
 class Extension(Base):
@@ -29,6 +30,7 @@ class Extension(Base):
         Index('extensions__idx__exten', 'exten'),
         Index('extensions__idx__type', 'type'),
         Index('extensions__idx__typeval', 'typeval'),
+        trigram_index('extensions__idx__exten_trgm', 'exten'),
         ForeignKeyConstraint(
             ('context',),
             ('context.name',),
