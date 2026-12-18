@@ -1,4 +1,4 @@
-# Copyright 2013-2024 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2013-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from hamcrest import (
@@ -8,11 +8,13 @@ from hamcrest import (
     empty,
     equal_to,
     has_key,
+    has_length,
     has_properties,
     is_not,
     none,
     not_,
 )
+from sqlalchemy import event
 
 from xivo_dao.alchemy.callfiltermember import Callfiltermember as CallFilterMember
 from xivo_dao.alchemy.dialaction import Dialaction
@@ -695,6 +697,35 @@ class TestSchedules(DAOTestCase):
 
         row = self.session.query(SchedulePath).first()
         assert_that(row, none())
+
+
+class TestCallPermissions(DAOTestCase):
+    def setUp(self):
+        super().setUp()
+        self.statements = []
+        event.listen(self.connection, 'after_cursor_execute', self._log_statement)
+
+    def _log_statement(self, conn, cursor, statement, *args):
+        self.statements.append(statement)
+
+    def test_reading_call_permissions_queries_once_whatever_their_count(self):
+        user = self.add_user()
+        call_permission1 = self.add_call_permission(name='first')
+        call_permission2 = self.add_call_permission(name='second')
+        self.add_user_call_permission(
+            user_id=user.id, call_permission_id=call_permission1.id
+        )
+        self.add_user_call_permission(
+            user_id=user.id, call_permission_id=call_permission2.id
+        )
+        self.session.expunge_all()
+        user = self.session.get(UserFeatures, user.id)
+        self.statements.clear()
+
+        names = [call_permission.name for call_permission in user.call_permissions]
+
+        assert_that(names, contains_inanyorder('first', 'second'))
+        assert_that(self.statements, has_length(1))
 
 
 class TestDelete(DAOTestCase):

@@ -1,4 +1,4 @@
-# Copyright 2013-2025 The Wazo Authors  (see the AUTHORS file)
+# Copyright 2013-2026 The Wazo Authors  (see the AUTHORS file)
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -52,6 +52,7 @@ class RightCallMember(Base):
         primaryjoin='RightCall.id == RightCallMember.rightcallid',
         foreign_keys='RightCallMember.rightcallid',
         back_populates='rightcall_members',
+        lazy='joined',
     )
 
     __table_args__ = (
