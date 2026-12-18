@@ -587,6 +587,31 @@ class TestSimpleSearch(TestSearch):
 
         self.assert_search_returns_result(expected, view='directory')
 
+    def test_given_line_with_multiple_extensions_then_counts_the_user_once(self):
+        user_line = self.add_user_line_with_exten(firstname='alice')
+        other_user = self.add_user(firstname='bob')
+        second_extension = self.add_extension()
+        self.add_line_extension(
+            line_id=user_line.line_id,
+            extension_id=second_extension.id,
+            main_extension=False,
+        )
+        expected = SearchResult(2, [user_line.user, other_user])
+
+        self.assert_search_returns_result(expected, order='firstname')
+        self.assert_search_returns_result(expected, order='firstname', limit=2)
+        self.assert_search_collated_returns_result(expected, order='firstname')
+
+        for view in ('directory', 'summary'):
+            result = user_dao.search(
+                view=view, order='firstname', tenant_uuids=[self.default_tenant.uuid]
+            )
+            assert_that(result.total, equal_to(2))
+            assert_that(
+                [item.uuid for item in result.items],
+                contains_exactly(user_line.user.uuid, other_user.uuid),
+            )
+
 
 class TestLinePresenceView(TestSearch):
     def test_given_user_without_line_then_returns_empty_lines(self):
@@ -778,6 +803,38 @@ class TestLinePresenceView(TestSearch):
         self.assert_search_returns_result(
             expected, view='line_presence', exten=user_line.extension.exten
         )
+
+    def test_given_search_term_with_line_presence_view_then_returns_one_result(self):
+        sip = self.add_endpoint_sip()
+        user_line = self.add_user_line_with_exten(
+            firstname='bob', endpoint_sip_uuid=sip.uuid
+        )
+        second_extension = self.add_extension()
+        self.add_line_extension(
+            line_id=user_line.line_id,
+            extension_id=second_extension.id,
+            main_extension=False,
+        )
+
+        expected = SearchResult(
+            1,
+            [
+                UserLinePresence(
+                    uuid=user_line.user.uuid,
+                    tenant_uuid=user_line.user.tenant_uuid,
+                    dnd_enabled=False,
+                    lines=[
+                        {
+                            'id': user_line.line_id,
+                            'name': user_line.line.name,
+                            'protocol': 'sip',
+                        }
+                    ],
+                )
+            ],
+        )
+
+        self.assert_search_returns_result(expected, view='line_presence', search='bob')
 
     def test_given_context_filter_with_line_presence_view_then_raises_error(self):
         self.assert_search_raises_exception(
